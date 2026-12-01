@@ -77,7 +77,7 @@ jobs:
   deploy-to-ec2:
     name: 3. Deploy to AWS EC2
     needs: docker-build-push
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch') && secrets.EC2_HOST != ''
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Desplegar contenedor securitizado en EC2 via SSH
