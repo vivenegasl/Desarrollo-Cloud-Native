@@ -369,9 +369,9 @@
           "identitySource": "$request.header.Authorization",
           "jwtConfiguration": {
             "audience": [
-              "${AZURE_CLIENT_ID}"
+              "59dbb82f-4bd4-4230-a236-7613abcfdd45"
             ],
-            "issuer": "https://login.microsoftonline.com/${AZURE_TENANT_ID}/v2.0"
+            "issuer": "https://victorlindzay.b2clogin.com/1574b27f-a994-4597-80cc-40e9369e1921/v2.0/"
           }
         }
       }

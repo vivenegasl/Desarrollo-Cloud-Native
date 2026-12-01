@@ -267,12 +267,12 @@ def build_document():
     format_table(t_azure, [2.0, 2.5, 2.0], 
                  ["Parámetro de Azure AD B2C", "Valor de Configuración", "Propósito en la Solución"],
                  [
-                     ["Directory (Tenant) ID", "GUID del Tenant B2C creado", "Identificador único del directorio B2C"],
-                     ["Application (Client) ID", "Generado automáticamente por Azure", "Identificador de la aplicación (Audience en JWT)"],
+                     ["Directory (Tenant) ID", "1574b27f-a994-4597-80cc-40e9369e1921", "Identificador único del directorio B2C (victorlindzay.onmicrosoft.com)"],
+                     ["Application (Client) ID", "59dbb82f-4bd4-4230-a236-7613abcfdd45", "Identificador de la aplicación (Audience en JWT)"],
                      ["User Flow (Política)", "B2C_1_susi (Sign up and sign in)", "Flujo de registro, login y emisión de tokens"],
                      ["Scope de Permiso", "openid / Tickets.ReadWrite", "Ámbito de autorización para consumo de endpoints"],
-                     ["Issuer URL (OpenID Config)", "https://<tenant>.b2clogin.com/<guid>/v2.0/", "URL emisora exacta para AWS API Gateway Authorizer"],
-                     ["JWKS Public Keys URI", "https://<tenant>.b2clogin.com/<tenant>.onmicrosoft.com/B2C_1_susi/discovery/v2.0/keys", "URL de claves públicas RSA (AZURE_JWK_SET_URI)"]
+                     ["Issuer URL (OpenID Config)", "https://victorlindzay.b2clogin.com/1574b27f-a994-4597-80cc-40e9369e1921/v2.0/", "URL emisora exacta para AWS API Gateway Authorizer"],
+                     ["JWKS Public Keys URI", "https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi", "URL de claves públicas RSA (AZURE_JWK_SET_URI)"]
                  ])
 
     add_heading_styled(doc, "2.3. Estructura y Claims del Token JWT Emitido", level=2)
@@ -314,8 +314,8 @@ def build_document():
                      ["Authorizer Type", "JWT"],
                      ["Name", "AzureAD-Authorizer"],
                      ["Identity Source", "$request.header.Authorization"],
-                     ["Issuer URL", "https://<tenant>.b2clogin.com/<TENANT_GUID>/v2.0/"],
-                     ["Audience", "<CLIENT_ID>"]
+                     ["Issuer URL", "https://victorlindzay.b2clogin.com/1574b27f-a994-4597-80cc-40e9369e1921/v2.0/"],
+                     ["Audience", "59dbb82f-4bd4-4230-a236-7613abcfdd45"]
                  ])
 
     add_heading_styled(doc, "3.3. Mapeo de Rutas Protegidas y Ruta Pública", level=2)

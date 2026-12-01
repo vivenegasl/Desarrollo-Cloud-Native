@@ -11,13 +11,13 @@ spring:
     serialization:
       write-dates-as-timestamps: false
 
-# Configuración de Seguridad y Azure AD (IDaaS)
+# Configuración de Seguridad y Azure AD B2C (IDaaS)
 app:
   security:
     azure-ad:
-      tenant-id: ${AZURE_TENANT_ID:common}
-      client-id: ${AZURE_CLIENT_ID:ticketflow-client}
-      jwk-set-uri: ${AZURE_JWK_SET_URI:https://login.microsoftonline.com/${AZURE_TENANT_ID:common}/discovery/v2.0/keys}
+      tenant-id: ${AZURE_TENANT_ID:1574b27f-a994-4597-80cc-40e9369e1921}
+      client-id: ${AZURE_CLIENT_ID:59dbb82f-4bd4-4230-a236-7613abcfdd45}
+      jwk-set-uri: ${AZURE_JWK_SET_URI:https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi}
       mock-jwt-enabled: true
   storage:
     efs:
