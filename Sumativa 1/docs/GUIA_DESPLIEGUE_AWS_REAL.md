@@ -1,7 +1,7 @@
 # Guía Definitiva de Aprovisionamiento y Despliegue en AWS Real
 **Asignatura:** Desarrollo Cloud Native (CDY2204) - Duoc UC  
 **Evaluación:** Sumativa Semana 3 - *"Construyendo y desplegando una solución Cloud Native"*  
-**Meta:** Aprovisionar Amazon S3, Amazon EFS y Amazon EC2 en tu cuenta de AWS y conectar el pipeline CI/CD de GitHub Actions.
+**Meta:** Aprovisionar Amazon S3, Amazon EFS, Amazon RDS PostgreSQL y Amazon EC2 en tu cuenta de AWS y conectar el pipeline CI/CD de GitHub Actions.
 
 ---
 
@@ -154,7 +154,32 @@ df -h /mnt/efs/tickets
 
 ---
 
-## 🚀 Paso 6: Configurar GitHub Secrets y Desplegar con CI/CD
+## 🚀 Paso 6: Crear Base de Datos Amazon RDS PostgreSQL
+
+1. En la consola de AWS, busca el servicio **RDS**.
+2. Haz clic en **"Create database"** (Crear base de datos).
+3. Configura:
+   - **Engine type:** PostgreSQL
+   - **Engine Version:** PostgreSQL 15 o superior
+   - **Templates:** *Free tier*
+   - **DB instance identifier:** `ticketflow-db`
+   - **Master username:** `ticketflow_admin`
+   - **Master password:** Elige una contraseña segura y anótala.
+   - **DB instance class:** `db.t3.micro` (Free Tier)
+   - **Storage:** 20 GiB gp2
+   - **Connectivity:**
+     - **VPC:** La misma VPC por defecto que tu EC2.
+     - **Public access:** *No* (acceso solo desde EC2 dentro de la VPC).
+     - **VPC security group:** Crear uno nuevo llamado `sg_ticketflow_rds` con regla de entrada:
+       - Type: `PostgreSQL` | Port: `5432` | Source: `sg_ticketflow_ec2`
+   - **Initial database name:** `ticketflowdb`
+4. Haz clic en **"Create database"**.
+5. Espera unos minutos hasta que el status sea **Available**.
+6. Copia el **Endpoint** del RDS (ejemplo: `ticketflow-db.c9xxxxx.us-east-1.rds.amazonaws.com`).
+
+---
+
+## 🔑 Paso 7: Configurar GitHub Secrets y Desplegar con CI/CD
 
 El repositorio ya está configurado en: **`https://github.com/vivenegasl/Desarrollo-Cloud-Native.git`**  
 La Sumativa 1 se encuentra encapsulada dentro de la carpeta `Sumativa 1/` para permitir que las futuras evaluaciones convivan en el mismo repositorio.
@@ -163,7 +188,7 @@ Para que el pipeline de GitHub Actions despliegue automáticamente en tu instanc
 
 1. Crea un repositorio en **GitHub** y sube el código del proyecto.
 2. En GitHub, ve a **Settings > Secrets and variables > Actions > New repository secret**.
-3. Agrega los siguientes 5 secretos indispensables:
+3. Agrega los siguientes secretos:
 
 | Nombre del Secret | Valor | Ejemplo |
 | :--- | :--- | :--- |
@@ -174,6 +199,9 @@ Para que el pipeline de GitHub Actions despliegue automáticamente en tu instanc
 | **`EC2_SSH_KEY`** | Contenido completo de tu archivo `.pem` (incluyendo `-----BEGIN RSA PRIVATE KEY-----`) | *(Pegar todo el texto del archivo .pem)* |
 | **`AWS_S3_BUCKET`** | Nombre de tu bucket creado en S3 | `ticketflow-storage-duoc-vjvl` |
 | **`AWS_REGION`** | Región de AWS | `us-east-1` |
+| **`DB_URL`** | URL JDBC del RDS PostgreSQL | `jdbc:postgresql://ticketflow-db.c9xxxxx.us-east-1.rds.amazonaws.com:5432/ticketflowdb` |
+| **`DB_USERNAME`** | Usuario maestro del RDS | `ticketflow_admin` |
+| **`DB_PASSWORD`** | Contraseña del RDS | *(la que elegiste al crear el RDS)* |
 
 *(Opcional: Si no utilizaste el `LabRole` en EC2, agrega también `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY`).*
 

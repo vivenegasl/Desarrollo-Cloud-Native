@@ -1,0 +1,380 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "TicketFlow-CloudNative-API-Gateway",
+    "description": "Definicion OpenAPI 3.0 para AWS API Gateway (HTTP API v2) securitizada con Azure Active Directory (Microsoft Entra ID) como IDaaS.",
+    "version": "2.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://{apiId}.execute-api.{region}.amazonaws.com",
+      "variables": {
+        "apiId": {
+          "default": "api-id"
+        },
+        "region": {
+          "default": "us-east-1"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/actuator/health": {
+      "get": {
+        "summary": "Healthcheck del microservicio (Publico)",
+        "responses": {
+          "200": {
+            "description": "Microservicio en linea (UP)"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/actuator/health",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "summary": "Verificar Claims del Token JWT",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Claims decodificados correctamente"
+          },
+          "401": {
+            "description": "Token ausente o invalido"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/auth/me",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/tickets/generate": {
+      "post": {
+        "summary": "1. Generar ticket y subir a S3",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Ticket generado y almacenado en S3"
+          },
+          "401": {
+            "description": "No autorizado"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/generate",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/upload-s3": {
+      "post": {
+        "summary": "2. Subir ticket a S3",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ticket subido a S3 con exito"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "POST",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}/upload-s3",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/download": {
+      "get": {
+        "summary": "3. Descargar ticket (PDF individual)",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archivo PDF binario"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}/download",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/tickets/download/user/{userId}": {
+      "get": {
+        "summary": "3. Descargar tickets por usuario (ZIP)",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archivo ZIP con todos los tickets del usuario"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/download/user/{userId}",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/tickets/download/event/{eventCode}": {
+      "get": {
+        "summary": "3. Descargar tickets por evento (ZIP)",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "eventCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archivo ZIP con todos los tickets del evento"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/download/event/{eventCode}",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/tickets/{id}": {
+      "get": {
+        "summary": "Consultar ticket por ID",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detalles del ticket"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}",
+          "payloadFormatVersion": "1.0"
+        }
+      },
+      "put": {
+        "summary": "4. Modificar detalles del ticket",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ticket actualizado y regenerado en S3"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "PUT",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}",
+          "payloadFormatVersion": "1.0"
+        }
+      },
+      "delete": {
+        "summary": "5. Eliminar tickets especificos",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ticket eliminado de la base de datos y de S3"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "DELETE",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/events/{eventCode}/stats": {
+      "get": {
+        "summary": "6. Reportar estadisticas de ventas y reservas por evento",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "eventCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metricas de ocupacion, ventas y almacenamiento S3"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/events/{eventCode}/stats",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/{proxy+}": {
+      "x-amazon-apigateway-any-method": {
+        "summary": "Ruta generica proxy para todos los endpoints securitizados",
+        "security": [
+          {
+            "AzureADAuthorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proxy",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "Respuesta proxy desde backend"
+          }
+        },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "ANY",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/{proxy}",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AzureADAuthorizer": {
+        "type": "oauth2",
+        "description": "JWT Authorizer integrado con Azure Active Directory (Microsoft Entra ID)",
+        "x-amazon-apigateway-authorizer": {
+          "type": "jwt",
+          "identitySource": "$request.header.Authorization",
+          "jwtConfiguration": {
+            "audience": [
+              "${AZURE_CLIENT_ID}"
+            ],
+            "issuer": "https://login.microsoftonline.com/${AZURE_TENANT_ID}/v2.0"
+          }
+        }
+      }
+    }
+  }
+}

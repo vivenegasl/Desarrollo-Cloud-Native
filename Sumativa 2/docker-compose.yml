@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  # ============================================================================
+  # Microservicio Securitizado: TicketFlow (Spring Boot 3 + Spring Security + Azure AD)
+  # ============================================================================
+  ticket-service:
+    build:
+      context: ./ticket-service
+      dockerfile: Dockerfile
+    container_name: ticketflow-securitized
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - SERVER_PORT=8080
+      - AZURE_TENANT_ID=${AZURE_TENANT_ID:-common}
+      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-ticketflow-client}
+      - AWS_REGION=us-east-1
+      - AWS_S3_BUCKET=ticketflow-storage-duoc-vjvl
+      - AWS_ENDPOINT_URL=http://localstack:4566
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - DB_URL=jdbc:postgresql://postgres:5432/ticketflowdb
+      - DB_USERNAME=ticketflow_admin
+      - DB_PASSWORD=ticketflow_secret
+      - EFS_MOUNT_PATH=/mnt/efs/tickets
+      - JAVA_OPTS=-Xms256m -Xmx512m -XX:+UseContainerSupport
+    volumes:
+      - ticket-data:/mnt/efs/tickets
+    depends_on:
+      postgres:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    networks:
+      - ticketflow-net
+
+  # ============================================================================
+  # Base de Datos Relacional: PostgreSQL 16
+  # ============================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: ticketflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ticketflowdb
+      POSTGRES_USER: ticketflow_admin
+      POSTGRES_PASSWORD: ticketflow_secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow_admin -d ticketflowdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticketflow-net
+
+  # ============================================================================
+  # Emulador Cloud: LocalStack para AWS S3
+  # ============================================================================
+  localstack:
+    image: localstack/localstack:latest
+    container_name: ticketflow-localstack
+    restart: unless-stopped
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3
+      - AWS_DEFAULT_REGION=us-east-1
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    volumes:
+      - localstack-data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticketflow-net
+
+volumes:
+  ticket-data:
+  pg-data:
+  localstack-data:
+
+networks:
+  ticketflow-net:
+    driver: bridge

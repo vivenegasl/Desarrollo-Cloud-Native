@@ -129,6 +129,9 @@ El archivo `.github/workflows/ci-cd.yml` automatiza la integración y entrega co
 | `AWS_SECRET_ACCESS_KEY` | Clave secreta de AWS | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` |
 | `AWS_REGION` | Región AWS del bucket S3 y EFS | `us-east-1` |
 | `AWS_S3_BUCKET` | Nombre del bucket S3 | `ticketflow-storage-duoc-vjvl` |
+| `DB_URL` | URL JDBC de Amazon RDS PostgreSQL | `jdbc:postgresql://<endpoint-rds>:5432/ticketflowdb` |
+| `DB_USERNAME` | Usuario maestro del RDS | `ticketflow_admin` |
+| `DB_PASSWORD` | Contraseña del RDS PostgreSQL | *(contraseña elegida al crear el RDS)* |
 
 ---
 

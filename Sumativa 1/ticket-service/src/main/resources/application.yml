@@ -69,17 +69,19 @@ springdoc:
     tags-sorter: alpha
     operations-sorter: method
 
-# Perfil Producción / EC2 / Docker Compose
+# Perfil Producción / EC2 - Base de datos relacional persistente en la nube (Amazon RDS PostgreSQL)
 ---
 spring:
   config:
     activate:
       on-profile: prod
   datasource:
-    url: ${DB_URL:jdbc:h2:file:/mnt/efs/tickets/ticketdb;DB_CLOSE_ON_EXIT=FALSE;AUTO_RECONNECT=TRUE}
-    username: ${DB_USERNAME:sa}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketflowdb}
+    username: ${DB_USERNAME:ticketflow_admin}
     password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
   jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
       ddl-auto: update
     show-sql: false

@@ -2,6 +2,7 @@
 # ==============================================================================
 # Script User Data para AWS EC2 (Se ejecuta automáticamente al iniciar la instancia)
 # Asignatura: Desarrollo Cloud Native (CDY2204) - Duoc UC
+# Incluye: Docker, Amazon EFS (montaje NFS real) y preparación para RDS PostgreSQL
 # ==============================================================================
 
 # Variables (reemplazar con tus valores antes de lanzar o pasar como User Data)
@@ -33,18 +34,28 @@ systemctl enable docker
 systemctl start docker
 usermod -aG docker ubuntu
 
-# 3. Crear y montar Amazon EFS
+# 3. Crear y montar Amazon EFS (montaje NFS real)
 mkdir -p /mnt/efs/tickets
 chmod 777 /mnt/efs/tickets
 
-# Intentar montaje NFS de EFS
 EFS_DNS="${EFS_FS_ID}.efs.${AWS_REGION}.amazonaws.com"
-echo "Montando EFS: ${EFS_DNS}"
-mount -t nfs4 -o nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,noresvport "${EFS_DNS}:/" /mnt/efs/tickets || {
-    echo "No se pudo montar EFS directamente por DNS, asegurando directorio local."
-}
+echo "Montando Amazon EFS via NFS: ${EFS_DNS}"
+mount -t nfs4 -o nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,noresvport "${EFS_DNS}:/" /mnt/efs/tickets
 
-# Persistir montaje en fstab
-echo "${EFS_DNS}:/ /mnt/efs/tickets nfs4 defaults,_netdev 0 0" >> /etc/fstab
+# Verificar montaje real
+if mountpoint -q /mnt/efs/tickets; then
+    echo "✅ Amazon EFS montado correctamente en /mnt/efs/tickets"
+    df -hT /mnt/efs/tickets
+    echo "Prueba de escritura EFS:"
+    echo "EFS montaje verificado - $(date)" > /mnt/efs/tickets/mount_test.txt
+    cat /mnt/efs/tickets/mount_test.txt
+    rm -f /mnt/efs/tickets/mount_test.txt
+else
+    echo "⚠️ No se pudo montar EFS. Verificar Security Groups y conectividad NFS."
+fi
+
+# Persistir montaje en fstab para que sobreviva reinicios
+grep -q "${EFS_DNS}" /etc/fstab || \
+  echo "${EFS_DNS}:/ /mnt/efs/tickets nfs4 defaults,_netdev 0 0" >> /etc/fstab
 
 echo "=== USER DATA COMPLETADO EXITOSAMENTE ==="

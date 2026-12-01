@@ -1,0 +1,10 @@
+target/
+*.class
+*.jar
+!ticket-service/target/ticket-service-*.jar
+storage/
+efs_storage_local/
+local_storage/
+*.log
+.DS_Store
+Thumbs.db

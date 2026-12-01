@@ -1,0 +1,34 @@
+**Duoc UC ONLINE**
+
+**Semana 6**
+
+**Desarrollo Cloud Native**
+
+# Pauta de evaluación sumativa
+
+**Construyendo una solución Cloud Native completa considerando la gestión de usuario y componentes**
+
+A continuación, se presentan los descriptores de los niveles de logro con los que serás retroalimentado/a y/o evaluado/a:
+
+| Sigla | Nivel de Logro | Descripción |
+| :--- | :--- | :--- |
+| **CL** | **Completamente Logrado (100%)** | Logro completo del manejo del indicador, se considera como el punto óptimo, de acuerdo al área evaluada, dentro del rango de competente |
+| **L** | **Logrado (80%)** | Logro del indicador, se observan pequeñas dificultades o errores para alcanzar el logro total y sobresaliendo de lo mínimo aceptable |
+| **ML** | **Medianamente Logrado (60%)** | Logro mínimo aceptable en el manejo del indicador que permite ser considerado competente |
+| **LI** | **Logro Insuficiente (30%)** | Logro insuficiente en el manejo del indicador, se observan varias dificultades o errores que no le permiten alcanzar el logro mínimo para ser considerado competente |
+| **NL** | **No Logrado (0%)** | Se observan un escaso, nulo o incorrecto logro en el manejo del indicador |
+
+## Rúbrica de Evaluación
+
+| Criterios | Completamente Logrado (100%) | Logrado (80%) | Medianamente Logrado (60%) | Logro Insuficiente (30%) | No Logrado (0%) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Configura el API Gateway para los endpoints del sistema.**<br>*(15 puntos)* | Configura todos los endpoints en el API Gateway, asegurando su accesibilidad, funcionalidad y seguridad según las especificaciones.<br>*(15 puntos)* | Configura la mayoría de los endpoints con accesibilidad y funcionalidad adecuada, pero con pequeños ajustes necesarios.<br>*(12 puntos)* | Configura algunos endpoints con funcionalidad limitada o errores que afectan su operación.<br>*(9 puntos)* | Configura parcialmente los endpoints, con múltiples errores en funcionalidad o seguridad.<br>*(4.5 puntos)* | No configura los endpoints en el API Gateway o no son funcionales.<br>*(0 puntos)* |
+| **Implementa IdaaS para generar tokens JWT que permitan asegurar el sistema.**<br>*(15 puntos)* | Implementa correctamente el IdaaS, para asegurar el acceso autorizado a los endpoints.<br>*(15 puntos)* | Implementa el IdaaS funcionalmente, pero con ligeros ajustes necesarios.<br>*(12 puntos)* | Implementa parcialmente el IdaaS, con errores significativos.<br>*(9 puntos)* | Implementa el IdaaS con errores graves que comprometen la seguridad.<br>*(4.5 puntos)* | No implementa el IdaaS.<br>*(0 puntos)* |
+| **Integra el API Gateway con el IdaaS.**<br>*(15 puntos)* | Integra completamente el API Gateway con el IdaaS, garantizando autenticación y autorización seguras.<br>*(15 puntos)* | Integra funcionalmente el API Gateway con el IdaaS, con detalles menores que no afectan la seguridad general.<br>*(12 puntos)* | Integra parcialmente el API Gateway con el IdaaS, con errores que afectan la seguridad o funcionalidad.<br>*(9 puntos)* | Integra incorrectamente el API Gateway con el IdaaS, comprometiendo la seguridad.<br>*(4.5 puntos)* | No integra el API Gateway con el IdaaS.<br>*(0 puntos)* |
+| **Desarrolla los endpoints requeridos en Spring Boot.**<br>*(15 puntos)* | Desarrolla todos los endpoints requeridos en Spring Boot, asegurando su funcionalidad completa y cumplimiento de especificaciones.<br>*(15 puntos)* | Desarrolla la mayoría de los endpoints funcionalmente, con pequeños ajustes necesarios.<br>*(12 puntos)* | Desarrolla algunos endpoints, pero con errores significativos que afectan su funcionalidad.<br>*(9 puntos)* | Desarrolla parcialmente los endpoints, con múltiples errores graves.<br>*(4.5 puntos)* | No desarrolla los endpoints requeridos o no son funcionales.<br>*(0 puntos)* |
+| **Configura el almacenamiento en AWS S3 para la gestión de datos.**<br>*(15 puntos)* | Configura correctamente el almacenamiento en AWS S3, gestionando datos de manera eficiente y cumpliendo las especificaciones.<br>*(15 puntos)* | Configura el almacenamiento en AWS S3 funcionalmente, con ajustes menores necesarios.<br>*(12 puntos)* | Configura parcialmente el almacenamiento en AWS S3, con errores significativos en su gestión.<br>*(9 puntos)* | Configura incorrectamente el almacenamiento en AWS S3, afectando su funcionalidad.<br>*(4.5 puntos)* | No configura el almacenamiento en AWS S3.<br>*(0 puntos)* |
+| **Despliega la aplicación utilizando contenedores Docker.**<br>*(15 puntos)* | Despliega correctamente la aplicación en contenedores Docker, asegurando su funcionamiento en la nube.<br>*(15 puntos)* | Despliega la aplicación en Docker funcionalmente, con ligeros ajustes necesarios.<br>*(12 puntos)* | Despliega parcialmente la aplicación, con errores significativos que afectan su funcionamiento.<br>*(9 puntos)* | Despliega incorrectamente la aplicación en Docker, comprometiendo su uso en la nube.<br>*(4.5 puntos)* | No despliega la aplicación en Docker.<br>*(0 puntos)* |
+| **Presenta la solución en funcionamiento mediante un video explicativo que muestre de forma completa todas las funciones implementadas y cómo estas cumplen con los requerimientos solicitados.**<br>*(10 puntos)* | Presenta un video explicativo completo, claro y bien estructurado, que demuestra todas las funciones implementadas del sistema en pleno funcionamiento. Explica de forma coherente cómo se cumplen los requerimientos técnicos y funcionales definidos.<br>*(10 puntos)* | Presenta un video funcional y comprensible, donde se muestran la mayoría de las funciones implementadas. Se evidencian pequeñas omisiones o dificultades menores en la explicación o en la demostración del cumplimiento de algunos requerimientos.<br>*(8 puntos)* | El video presenta lo solicitado en funcionamiento de manera parcial, mostrando sólo las funciones principales o sin explicar con claridad la relación con los requerimientos. Existen errores menores o falta de detalle en la presentación.<br>*(6 puntos)* | El video muestra de forma incompleta o confusa el funcionamiento de lo solicitado, con varias omisiones de funciones relevantes o con explicaciones poco claras sobre su cumplimiento de los requerimientos.<br>*(3 puntos)* | No presenta video o el material entregado no permite evidenciar el funcionamiento del sistema ni su relación con los requerimientos solicitados.<br>*(0 puntos)* |
+
+---
+*Reservados todos los derechos Fundación Instituto Profesional Duoc UC. No se permite copiar, reproducir, reeditar, descargar, publicar, emitir, difundir, de forma total o parcial la presente obra, ni su incorporación a un sistema informático, ni su transmisión en cualquier forma o por cualquier medio (electrónico, mecánico, fotocopia, grabación u otros) sin autorización previa y por escrito de Fundación Instituto Profesional Duoc UC La infracción de dichos derechos puede constituir un delito contra la propiedad intelectual.*

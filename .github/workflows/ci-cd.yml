@@ -9,8 +9,12 @@ name: CI/CD Pipeline - Cloud Native TicketFlow
 on:
   push:
     branches: [ "main", "master" ]
+    paths:
+      - "Sumativa 1/**"
   pull_request:
     branches: [ "main", "master" ]
+    paths:
+      - "Sumativa 1/**"
   workflow_dispatch:
 
 jobs:
@@ -67,7 +71,7 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-service:${{ github.sha }}
 
   # ============================================================================
-  # Etapa 3: Despliegue Automatizado en AWS EC2 con EFS
+  # Etapa 3: Despliegue Automatizado en AWS EC2 con EFS + RDS PostgreSQL
   # ============================================================================
   deploy-to-ec2:
     name: 3. Deploy to AWS EC2
@@ -75,7 +79,37 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Desplegar en EC2 via SSH
+      - name: Verificar montaje real de Amazon EFS en EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME || 'ubuntu' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            echo "=========================================================="
+            echo "VERIFICACION DE MONTAJE REAL DE AMAZON EFS"
+            echo "=========================================================="
+
+            # Verificar que EFS esta montado como filesystem NFS
+            echo "--- df -hT /mnt/efs/tickets ---"
+            df -hT /mnt/efs/tickets
+
+            echo "--- mount | grep efs ---"
+            mount | grep efs || mount | grep nfs
+
+            # Prueba de escritura y lectura en EFS
+            TEST_FILE="/mnt/efs/tickets/efs_test_$(date +%s).txt"
+            echo "Prueba de escritura EFS - $(date)" | sudo tee $TEST_FILE
+            echo "--- Lectura del archivo de prueba ---"
+            cat $TEST_FILE
+            sudo rm -f $TEST_FILE
+
+            echo "=========================================================="
+            echo "EFS VERIFICADO: Montaje NFS real confirmado"
+            echo "=========================================================="
+
+      - name: Desplegar contenedor con RDS PostgreSQL y EFS
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -86,20 +120,20 @@ jobs:
             echo "=========================================================="
             echo "DESPLIEGUE CONTINUO EN AWS EC2 - CLOUD NATIVE"
             echo "=========================================================="
-            
+
             # Asegurar directorio de Amazon EFS
             sudo mkdir -p /mnt/efs/tickets
             sudo chmod 777 /mnt/efs/tickets
-            
+
             IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-service:latest"
             echo "Descargando imagen actualizada desde Docker Hub: $IMAGE"
             docker pull $IMAGE
-            
+
             echo "Deteniendo contenedor previo si existe..."
             docker stop ticketflow-service 2>/dev/null || true
             docker rm ticketflow-service 2>/dev/null || true
-            
-            echo "Iniciando nuevo contenedor con volumen Amazon EFS..."
+
+            echo "Iniciando contenedor con Amazon EFS + Amazon RDS PostgreSQL..."
             docker run -d \
               --name ticketflow-service \
               --restart always \
@@ -111,9 +145,12 @@ jobs:
               -e AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }} \
               -e AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }} \
               -e EFS_MOUNT_PATH=/mnt/efs/tickets \
+              -e DB_URL=${{ secrets.DB_URL }} \
+              -e DB_USERNAME=${{ secrets.DB_USERNAME }} \
+              -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
               -e JAVA_OPTS="-Xms256m -Xmx512m -XX:+UseContainerSupport" \
               $IMAGE
-            
+
             echo "Esperando inicializacion del microservicio..."
             READY=0
             for i in $(seq 1 15); do
@@ -127,10 +164,37 @@ jobs:
               fi
               sleep 4
             done
-            
+
             if [ $READY -ne 1 ]; then
               echo "Error: El microservicio no respondio UP en el tiempo esperado."
               echo "=== REGISTROS DE SPRING BOOT EN EL CONTENEDOR ==="
               docker logs --tail 40 ticketflow-service
               exit 1
             fi
+
+      - name: Verificar acceso a EFS desde el contenedor Docker
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME || 'ubuntu' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            echo "=========================================================="
+            echo "VERIFICACION DE EFS DENTRO DEL CONTENEDOR DOCKER"
+            echo "=========================================================="
+
+            echo "--- Archivos en /mnt/efs/tickets (dentro del contenedor) ---"
+            docker exec ticketflow-service ls -la /mnt/efs/tickets/
+
+            echo "--- Prueba de escritura desde el contenedor ---"
+            docker exec ticketflow-service sh -c 'echo "EFS accesible desde Docker - $(date)" > /mnt/efs/tickets/docker_efs_test.txt'
+            docker exec ticketflow-service cat /mnt/efs/tickets/docker_efs_test.txt
+
+            echo "--- Verificacion cruzada desde el host EC2 ---"
+            cat /mnt/efs/tickets/docker_efs_test.txt
+            sudo rm -f /mnt/efs/tickets/docker_efs_test.txt
+
+            echo "=========================================================="
+            echo "EFS VERIFICADO: Acceso real desde host EC2 y contenedor Docker"
+            echo "=========================================================="

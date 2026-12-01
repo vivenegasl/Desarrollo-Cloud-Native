@@ -1,0 +1,149 @@
+name: CI/CD Pipeline - Sumativa 2 Cloud Native Securitized
+
+# ==============================================================================
+# Pipeline de Integración y Despliegue Continuo (CI/CD) - Sumativa 2
+# Asignatura: Desarrollo Cloud Native (CDY2204) - Duoc UC
+# Rúbrica: Spring Boot + Spring Security JWT + Docker Hub + Despliegue EC2 (15 pts)
+# ==============================================================================
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - "Sumativa 2/**"
+      - ".github/workflows/sumativa-2-ci-cd.yml"
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - "Sumativa 2/**"
+  workflow_dispatch:
+
+jobs:
+  # ============================================================================
+  # Etapa 1: Compilación y Pruebas Unitarias/Seguridad con Maven
+  # ============================================================================
+  build-and-test:
+    name: 1. Maven Build & Security Tests (Java 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21 (Eclipse Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Compilar y ejecutar pruebas de backend securitizado
+        working-directory: "Sumativa 2/ticket-service"
+        run: mvn clean package -B
+
+  # ============================================================================
+  # Etapa 2: Construcción y Publicación en Docker Hub
+  # ============================================================================
+  docker-build-push:
+    name: 2. Docker Hub Build & Push
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Iniciar sesion en Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Construir y publicar imagen securitizada
+        uses: docker/build-push-action@v5
+        with:
+          context: "Sumativa 2/ticket-service"
+          file: "Sumativa 2/ticket-service/Dockerfile"
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-securitized:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-securitized:${{ github.sha }}
+
+  # ============================================================================
+  # Etapa 3: Despliegue Automatizado en AWS EC2 (Docker)
+  # ============================================================================
+  deploy-to-ec2:
+    name: 3. Deploy to AWS EC2
+    needs: docker-build-push
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch') && secrets.EC2_HOST != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Desplegar contenedor securitizado en EC2 via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME || 'ubuntu' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            echo "=========================================================="
+            echo "DESPLIEGUE SUMATIVA 2 EN AWS EC2 - BACKEND SECURITIZADO"
+            echo "=========================================================="
+
+            IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-securitized:latest"
+            echo "Descargando imagen actualizada desde Docker Hub: $IMAGE"
+            docker pull $IMAGE
+
+            echo "Deteniendo contenedores previos si existen (incluyendo Sumativa 1 en puerto 8080)..."
+            docker stop ticketflow-service 2>/dev/null || true
+            docker rm ticketflow-service 2>/dev/null || true
+            docker stop ticketflow-securitized 2>/dev/null || true
+            docker rm ticketflow-securitized 2>/dev/null || true
+
+            PROFILE="prod"
+            if [ -z "${{ secrets.DB_URL }}" ]; then
+              PROFILE="dev"
+            fi
+
+            echo "Iniciando contenedor con Spring Security y IDaaS (perfil: $PROFILE)..."
+            docker run -d \
+              --name ticketflow-securitized \
+              --restart always \
+              -p 8080:8080 \
+              -e SPRING_PROFILES_ACTIVE=$PROFILE \
+              -e AZURE_TENANT_ID="${{ secrets.AZURE_TENANT_ID }}" \
+              -e AZURE_CLIENT_ID="${{ secrets.AZURE_CLIENT_ID }}" \
+              -e AZURE_JWK_SET_URI="${{ secrets.AZURE_JWK_SET_URI }}" \
+              -e AWS_REGION="${{ secrets.AWS_REGION || 'us-east-1' }}" \
+              -e AWS_S3_BUCKET="${{ secrets.AWS_S3_BUCKET }}" \
+              -e AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}" \
+              -e AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}" \
+              -e AWS_SESSION_TOKEN="${{ secrets.AWS_SESSION_TOKEN }}" \
+              -e DB_URL="${{ secrets.DB_URL }}" \
+              -e DB_USERNAME="${{ secrets.DB_USERNAME }}" \
+              -e DB_PASSWORD="${{ secrets.DB_PASSWORD }}" \
+              -e JAVA_OPTS="-Xms256m -Xmx512m -XX:+UseContainerSupport" \
+              $IMAGE
+
+            echo "Esperando inicializacion del microservicio securitizado..."
+            READY=0
+            for i in $(seq 1 15); do
+              echo "Comprobando /actuator/health (intento $i/15)..."
+              if curl -s -f http://localhost:8080/actuator/health | grep -q "UP"; then
+                echo "=========================================================="
+                echo "DESPLIEGUE EXITOSO: Microservicio Securitizado en linea (UP)"
+                echo "=========================================================="
+                READY=1
+                break
+              fi
+              sleep 4
+            done
+
+            if [ $READY -ne 1 ]; then
+              echo "Error: El microservicio securitizado no respondio UP en el tiempo esperado."
+              echo "=== LOGS DE SPRING BOOT EN EL CONTENEDOR ==="
+              docker logs --tail 50 ticketflow-securitized
+              exit 1
+            fi

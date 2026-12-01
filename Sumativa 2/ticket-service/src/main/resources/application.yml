@@ -1,0 +1,113 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: ticket-service-securitized
+  profiles:
+    active: dev
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+# Configuración de Seguridad y Azure AD (IDaaS)
+app:
+  security:
+    azure-ad:
+      tenant-id: ${AZURE_TENANT_ID:common}
+      client-id: ${AZURE_CLIENT_ID:ticketflow-client}
+      jwk-set-uri: ${AZURE_JWK_SET_URI:https://login.microsoftonline.com/${AZURE_TENANT_ID:common}/discovery/v2.0/keys}
+      mock-jwt-enabled: true
+  storage:
+    efs:
+      mount-path: ${EFS_MOUNT_PATH:./storage/efs/tickets}
+      clean-on-s3-upload: false
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    s3:
+      bucket-name: ${AWS_S3_BUCKET:ticketflow-storage-duoc-vjvl}
+      endpoint-url: ${AWS_ENDPOINT_URL:}
+      access-key-id: ${AWS_ACCESS_KEY_ID:test}
+      secret-access-key: ${AWS_SECRET_ACCESS_KEY:test}
+      session-token: ${AWS_SESSION_TOKEN:}
+      presigned-url-expiration-minutes: 15
+  api-gateway:
+    url: ${API_GATEWAY_URL:https://api-gateway.execute-api.us-east-1.amazonaws.com}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+
+# ==============================================================================
+# Perfil Desarrollo (H2 en memoria, soporte dual JWT local + Azure AD)
+# ==============================================================================
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:h2:mem:ticketdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+# ==============================================================================
+# Perfil Producción (AWS EC2 / Docker / RDS PostgreSQL / Azure AD Real)
+# ==============================================================================
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ticketflowdb}
+    username: ${DB_USERNAME:ticketflow_admin}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+app:
+  storage:
+    efs:
+      mount-path: ${EFS_MOUNT_PATH:/mnt/efs/tickets}
+      clean-on-s3-upload: false
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    s3:
+      bucket-name: ${AWS_S3_BUCKET:ticketflow-storage-duoc-vjvl}
+      endpoint-url: ${AWS_ENDPOINT_URL:}
+      access-key-id: ${AWS_ACCESS_KEY_ID:}
+      secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
+      session-token: ${AWS_SESSION_TOKEN:}
+      presigned-url-expiration-minutes: 15
