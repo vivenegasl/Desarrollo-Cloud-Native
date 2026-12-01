@@ -325,7 +325,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"eventCode\": \"evento123\",\n  \"userId\": \"usr-victor-duoc\",\n  \"attendeeName\": \"Víctor Lind\",\n  \"attendeeEmail\": \"victor.lind@duocuc.cl\",\n  \"seatNumber\": \"PLATINUM-A12\",\n  \"category\": \"VIP\",\n  \"price\": 35000.00\n}"
+          "raw": "{\n  \"eventCode\": \"evento123\",\n  \"userId\": \"usr-victor-duoc\",\n  \"attendeeName\": \"Victor Lind\",\n  \"attendeeEmail\": \"victor.lind@duocuc.cl\",\n  \"seatNumber\": \"PLATINUM-A12\",\n  \"category\": \"VIP\",\n  \"price\": 35000.00\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/v1/tickets/generate",
@@ -596,7 +596,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"attendeeName\": \"Víctor Lind (Modificado)\",\n  \"seatNumber\": \"VIP-STAGE-01\",\n  \"price\": 39000.00\n}"
+          "raw": "{\n  \"attendeeName\": \"Victor Lind (Modificado)\",\n  \"seatNumber\": \"VIP-STAGE-01\",\n  \"price\": 39000.00\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/v1/tickets/{{ticketId}}",

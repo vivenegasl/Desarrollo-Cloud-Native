@@ -8,6 +8,8 @@ tablas de configuración, paso a paso de API Gateway, Azure AD y evidencias de P
 """
 
 import os
+import io
+from PIL import Image as PILImage
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -271,7 +273,7 @@ def build_document():
                      ["Application (Client) ID", "59dbb82f-4bd4-4230-a236-7613abcfdd45", "Identificador de la aplicación (Audience en JWT)"],
                      ["User Flow (Política)", "B2C_1_susi (Sign up and sign in)", "Flujo de registro, login y emisión de tokens"],
                      ["Scope de Permiso", "openid / Tickets.ReadWrite", "Ámbito de autorización para consumo de endpoints"],
-                     ["Issuer URL (OpenID Config)", "https://victorlindzay.b2clogin.com/1574b27f-a994-4597-80cc-40e9369e1921/v2.0/", "URL emisora exacta para AWS API Gateway Authorizer"],
+                     ["Issuer URL (OpenID Config)", "https://victorlindzay.b2clogin.com/tfp/1574b27f-a994-4597-80cc-40e9369e1921/b2c_1_susi/v2.0/", "URL emisora exacta (tfp) para AWS API Gateway Authorizer"],
                      ["JWKS Public Keys URI", "https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi", "URL de claves públicas RSA (AZURE_JWK_SET_URI)"]
                  ])
 
@@ -296,13 +298,14 @@ def build_document():
     add_heading_styled(doc, "3.1. Creación de la HTTP API e Integración con EC2", level=2)
     doc.add_paragraph(
         "1. En la consola de AWS Academy, se seleccionó el servicio Amazon API Gateway y se creó una 'HTTP API'.\n"
-        "2. Se definió el nombre 'TicketFlow-Securitized-APIGW'.\n"
-        "3. Se configuró una Integración HTTP Proxy de tipo ANY apuntando a la dirección pública de la instancia EC2:\n"
-        "   URI de Integración: http://<IP_PUBLICA_EC2>:8080/api/v1/{proxy}\n"
+        "2. Se definió el nombre 'TicketFlow-APIGateway' (ID: pefyiqfs34).\n"
+        "3. Invoke URL pública desplegada: https://pefyiqfs34.execute-api.us-east-1.amazonaws.com\n"
+        "4. Se configuró una Integración HTTP Proxy de tipo ANY apuntando a la dirección pública de la instancia EC2:\n"
+        "   URI de Integración: http://54.209.194.245:8080/api/v1/{proxy}\n"
         "   Versión del payload: 1.0 (traspaso transparente de encabezados y streaming binario)."
     )
 
-    add_heading_styled(doc, "3.2. Configuración del JWT Authorizer con Azure AD", level=2)
+    add_heading_styled(doc, "3.2. Configuración del JWT Authorizer con Azure AD B2C", level=2)
     doc.add_paragraph(
         "En la pestaña 'Authorization' de API Gateway, se creó un autorizador nativo de tipo JWT con los siguientes parámetros:"
     )
@@ -312,9 +315,9 @@ def build_document():
                  ["Propiedad del JWT Authorizer", "Valor Configurado en AWS API Gateway"],
                  [
                      ["Authorizer Type", "JWT"],
-                     ["Name", "AzureAD-Authorizer"],
+                     ["Name", "AzureB2C-Authorizer (ID: p7w8vp)"],
                      ["Identity Source", "$request.header.Authorization"],
-                     ["Issuer URL", "https://victorlindzay.b2clogin.com/1574b27f-a994-4597-80cc-40e9369e1921/v2.0/"],
+                     ["Issuer URL", "https://victorlindzay.b2clogin.com/tfp/1574b27f-a994-4597-80cc-40e9369e1921/b2c_1_susi/v2.0/"],
                      ["Audience", "59dbb82f-4bd4-4230-a236-7613abcfdd45"]
                  ])
 
@@ -414,6 +417,79 @@ def build_document():
     format_table(t_ev, [1.5, 2.0, 1.0, 2.0],
                  ["Caso de Prueba", "Endpoint / Invocación", "HTTP Status", "Evidencia y Resultado"],
                  evidence_data)
+
+    add_heading_styled(doc, "6.1. Evidencias Visuales en Vivo (Capturas de Pantalla Reales)", level=2)
+    doc.add_paragraph(
+        "A continuación se presentan las capturas de pantalla reales obtenidas directamente desde Microsoft Azure AD B2C, "
+        "AWS API Gateway, AWS EC2 (Docker), Postman y Amazon S3 durante las pruebas de extremo a extremo:"
+    )
+
+    screenshots = [
+        (
+            "Figura 1: Registro de Aplicación en Azure AD B2C (TicketFlow-Securitized-App)",
+            "C:/Users/vlind/.gemini/antigravity/brain/a34f34c0-d4e6-45cd-95a3-dbec6eb10ce4/.user_uploaded/media_1796096316855_2023c1a2.png",
+            "Tenant B2C propio (victorlindzay.onmicrosoft.com) con Application (client) ID 59dbb82f-4bd4-4230-a236-7613abcfdd45 y Directory (tenant) ID 1574b27f-a994-4597-80cc-40e9369e1921."
+        ),
+        (
+            "Figura 2: AWS API Gateway (pefyiqfs34) integrado con JWT Authorizer (AzureB2C-Authorizer)",
+            "C:/Users/vlind/.gemini/antigravity/brain/a34f34c0-d4e6-45cd-95a3-dbec6eb10ce4/.user_uploaded/media_1796096316858_6f5d9b97.png",
+            "Ruta protegida ANY /api/v1/{proxy+} asociada al autorizador JWT conectado al emisor oficial de Azure AD B2C y audiencia del Client ID."
+        ),
+        (
+            "Figura 3: Contenedor Docker en ejecución saludable dentro de AWS EC2 (54.209.194.245)",
+            "C:/Users/vlind/.gemini/antigravity/brain/a34f34c0-d4e6-45cd-95a3-dbec6eb10ce4/.user_uploaded/media_1796096316862_dec6a223.png",
+            "Comando 'docker ps' en la instancia EC2 evidenciando el contenedor ticketflow-securitized:latest en estado Up (healthy) en el puerto 8080."
+        ),
+        (
+            "Figura 4: Prueba de Seguridad Perimetral en Postman - Rechazo 401 Unauthorized sin Token JWT",
+            "C:/Users/vlind/.gemini/antigravity/brain/a34f34c0-d4e6-45cd-95a3-dbec6eb10ce4/.user_uploaded/media_1796096316878_b5fe76c3.png",
+            "Invocación a https://pefyiqfs34.execute-api.us-east-1.amazonaws.com/api/v1/tickets sin encabezado Authorization rechazada inmediatamente con HTTP 401 Unauthorized."
+        ),
+        (
+            "Figura 5: Generación de Ticket Exitosa en Postman con Token JWT de Azure AD B2C (201 Created)",
+            "C:/Users/vlind/.gemini/antigravity/brain/a34f34c0-d4e6-45cd-95a3-dbec6eb10ce4/.user_uploaded/media_1796096869689_76a15372.jpg",
+            "Petición POST /api/v1/tickets/generate autorizada por AWS API Gateway y Spring Security, generando el ticket TCK-B4734A en 1.05s."
+        ),
+        (
+            "Figura 6: Almacenamiento Persistente del Ticket PDF en Amazon S3",
+            "C:/Users/vlind/.gemini/antigravity/brain/a34f34c0-d4e6-45cd-95a3-dbec6eb10ce4/.user_uploaded/media_1796096943577_2bacbd3d.jpg",
+            "Objeto TCK-B4734A.pdf (3.3 KB) almacenado en el bucket ticketflow-storage-duoc-vjvl bajo la ruta evento123/usr-victor-duoc/TCK-B4734A.pdf."
+        ),
+        (
+            "Figura 7: Ticket PDF Oficial con Código QR descargado mediante URL Prefirmada de Amazon S3",
+            "C:/Users/vlind/.gemini/antigravity/brain/a34f34c0-d4e6-45cd-95a3-dbec6eb10ce4/.user_uploaded/media_1796096987960_68389951.jpg",
+            "Visualización del documento PDF generado con OpenPDF y código QR ZXing accedido directamente mediante Presigned URL criptográfica (AWS4-HMAC-SHA256) de S3."
+        )
+    ]
+
+    for cap_title, img_path, cap_desc in screenshots:
+        p_cap = doc.add_paragraph()
+        p_cap.paragraph_format.space_before = Pt(10)
+        p_cap.paragraph_format.space_after = Pt(3)
+        p_cap.paragraph_format.keep_with_next = True
+        r_cap = p_cap.add_run(cap_title)
+        r_cap.bold = True
+        r_cap.font.size = Pt(10.5)
+        r_cap.font.color.rgb = RGBColor(0, 51, 102)
+
+        if os.path.exists(img_path):
+            p_img = doc.add_paragraph()
+            p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_img.paragraph_format.space_after = Pt(3)
+            p_img.paragraph_format.keep_with_next = True
+            img_stream = io.BytesIO()
+            with PILImage.open(img_path) as im:
+                im.convert("RGB").save(img_stream, format="PNG")
+            img_stream.seek(0)
+            p_img.add_run().add_picture(img_stream, width=Inches(6.2))
+
+        p_desc = doc.add_paragraph()
+        p_desc.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_desc.paragraph_format.space_after = Pt(10)
+        r_desc = p_desc.add_run(cap_desc)
+        r_desc.italic = True
+        r_desc.font.size = Pt(9)
+        r_desc.font.color.rgb = RGBColor(80, 80, 80)
 
     # --------------------------------------------------------------------------
     # SECCIÓN 7: DOCKER Y EC2
