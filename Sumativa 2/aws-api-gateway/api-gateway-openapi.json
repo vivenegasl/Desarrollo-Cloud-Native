@@ -30,7 +30,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/actuator/health",
+          "uri": "http://54.209.194.245:8080/actuator/health",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -54,7 +54,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/auth/me",
+          "uri": "http://54.209.194.245:8080/api/v1/auth/me",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -78,7 +78,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "POST",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/generate",
+          "uri": "http://54.209.194.245:8080/api/v1/tickets/generate",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -109,7 +109,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "POST",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}/upload-s3",
+          "uri": "http://54.209.194.245:8080/api/v1/tickets/{id}/upload-s3",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -140,7 +140,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}/download",
+          "uri": "http://54.209.194.245:8080/api/v1/tickets/{id}/download",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -171,7 +171,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/download/user/{userId}",
+          "uri": "http://54.209.194.245:8080/api/v1/tickets/download/user/{userId}",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -202,7 +202,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/download/event/{eventCode}",
+          "uri": "http://54.209.194.245:8080/api/v1/tickets/download/event/{eventCode}",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -233,7 +233,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}",
+          "uri": "http://54.209.194.245:8080/api/v1/tickets/{id}",
           "payloadFormatVersion": "1.0"
         }
       },
@@ -262,7 +262,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "PUT",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}",
+          "uri": "http://54.209.194.245:8080/api/v1/tickets/{id}",
           "payloadFormatVersion": "1.0"
         }
       },
@@ -291,7 +291,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "DELETE",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/tickets/{id}",
+          "uri": "http://54.209.194.245:8080/api/v1/tickets/{id}",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -322,7 +322,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "GET",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/events/{eventCode}/stats",
+          "uri": "http://54.209.194.245:8080/api/v1/events/{eventCode}/stats",
           "payloadFormatVersion": "1.0"
         }
       }
@@ -353,7 +353,7 @@
         "x-amazon-apigateway-integration": {
           "type": "http_proxy",
           "httpMethod": "ANY",
-          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/{proxy}",
+          "uri": "http://54.209.194.245:8080/api/v1/{proxy}",
           "payloadFormatVersion": "1.0"
         }
       }
