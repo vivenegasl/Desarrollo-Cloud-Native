@@ -102,28 +102,20 @@ jobs:
             docker stop ticketflow-securitized 2>/dev/null || true
             docker rm ticketflow-securitized 2>/dev/null || true
 
-            PROFILE="prod"
-            if [ -z "${{ secrets.DB_URL }}" ]; then
-              PROFILE="dev"
-            fi
-
-            echo "Iniciando contenedor con Spring Security y IDaaS (perfil: $PROFILE)..."
+            echo "Iniciando contenedor con Spring Security y Azure AD B2C (perfil: dev con H2 + S3 + B2C)..."
             docker run -d \
               --name ticketflow-securitized \
               --restart always \
               -p 8080:8080 \
-              -e SPRING_PROFILES_ACTIVE=$PROFILE \
-              -e AZURE_TENANT_ID="${{ secrets.AZURE_TENANT_ID }}" \
-              -e AZURE_CLIENT_ID="${{ secrets.AZURE_CLIENT_ID }}" \
-              -e AZURE_JWK_SET_URI="${{ secrets.AZURE_JWK_SET_URI }}" \
+              -e SPRING_PROFILES_ACTIVE=dev \
+              -e AZURE_TENANT_ID="${{ secrets.AZURE_TENANT_ID || '1574b27f-a994-4597-80cc-40e9369e1921' }}" \
+              -e AZURE_CLIENT_ID="${{ secrets.AZURE_CLIENT_ID || '59dbb82f-4bd4-4230-a236-7613abcfdd45' }}" \
+              -e AZURE_JWK_SET_URI="${{ secrets.AZURE_JWK_SET_URI || 'https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi' }}" \
               -e AWS_REGION="${{ secrets.AWS_REGION || 'us-east-1' }}" \
-              -e AWS_S3_BUCKET="${{ secrets.AWS_S3_BUCKET }}" \
+              -e AWS_S3_BUCKET="${{ secrets.AWS_S3_BUCKET || 'ticketflow-storage-duoc-vjvl' }}" \
               -e AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}" \
               -e AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}" \
               -e AWS_SESSION_TOKEN="${{ secrets.AWS_SESSION_TOKEN }}" \
-              -e DB_URL="${{ secrets.DB_URL }}" \
-              -e DB_USERNAME="${{ secrets.DB_USERNAME }}" \
-              -e DB_PASSWORD="${{ secrets.DB_PASSWORD }}" \
               -e JAVA_OPTS="-Xms256m -Xmx512m -XX:+UseContainerSupport" \
               $IMAGE
 
