@@ -162,13 +162,26 @@ jobs:
             docker run -d --name eft-frontend --restart always --network eft-net -p 80:80 -p 443:443 \
               ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-frontend:latest
 
-            for i in $(seq 1 15); do
-              if curl -s -f http://localhost:8080/actuator/health | grep -q "UP" && curl -s -f http://localhost:8081/actuator/health | grep -q "UP"; then
+            for i in $(seq 1 36); do
+              SVC_OK=$(curl -s -f --max-time 10 http://localhost:8080/actuator/health 2>/dev/null | grep -c '"UP"' || true)
+              BFF_OK=$(curl -s -f --max-time 10 http://localhost:8081/actuator/health 2>/dev/null | grep -c '"UP"' || true)
+              echo "Intento $i/36 -> ticket-service=$SVC_OK, ticket-bff=$BFF_OK"
+              if [ "$SVC_OK" -ge 1 ] && [ "$BFF_OK" -ge 1 ]; then
                 echo "STACK EFT COMPLETO EN LINEA (Backend :8080 + BFF :8081 + Frontend :80 + RabbitMQ :15672)"
                 exit 0
               fi
-              sleep 4
+              sleep 5
             done
+            echo "=== ESTADO CONTENEDORES ==="
+            docker ps -a
+            echo "=== HEALTH 8080 ==="
+            curl -s --max-time 5 http://localhost:8080/actuator/health || true
+            echo ""
+            echo "=== HEALTH 8081 ==="
+            curl -s --max-time 5 http://localhost:8081/actuator/health || true
+            echo ""
+            echo "=== LOGS eft-ticket-service ==="
             docker logs --tail 30 eft-ticket-service
+            echo "=== LOGS eft-ticket-bff ==="
             docker logs --tail 30 eft-ticket-bff
             exit 1
