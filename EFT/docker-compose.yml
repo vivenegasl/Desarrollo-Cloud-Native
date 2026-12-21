@@ -1,0 +1,114 @@
+services:
+  # ============================================================================
+  # 1. Broker RabbitMQ en Docker (Colas Asíncronas + Management UI)
+  # ============================================================================
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: eft-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-ticketflow}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-ticketflow2026}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - eft-net
+
+  # ============================================================================
+  # 2. Microservicio Backend Core (Eventos, Tickets PDF/QR, Oracle Cloud, S3)
+  # ============================================================================
+  ticket-service:
+    build:
+      context: ./ticket-service
+      dockerfile: Dockerfile
+    container_name: eft-ticket-service
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-oracle}
+      - SERVER_PORT=8080
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-ticketflow}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-ticketflow2026}
+      - ORACLE_URL=${ORACLE_URL}
+      - ORACLE_USER=${ORACLE_USER:-ADMIN}
+      - ORACLE_PASSWORD=${ORACLE_PASSWORD}
+      - AZURE_TENANT_ID=${AZURE_TENANT_ID:-1574b27f-a994-4597-80cc-40e9369e1921}
+      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-59dbb82f-4bd4-4230-a236-7613abcfdd45}
+      - AZURE_JWK_SET_URI=${AZURE_JWK_SET_URI:-https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET:-ticketflow-storage-duoc-vjvl}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
+      - JAVA_OPTS=-Xms128m -Xmx256m -XX:+UseContainerSupport
+    volumes:
+      - ./wallet:/app/wallet:ro
+      - /mnt/efs/tickets:/mnt/efs/tickets
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - eft-net
+
+  # ============================================================================
+  # 3. Microservicio BFF (Orquestador Frontend <-> RabbitMQ <-> Backend)
+  # ============================================================================
+  ticket-bff:
+    build:
+      context: ./ticket-bff
+      dockerfile: Dockerfile
+    container_name: eft-ticket-bff
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      - SERVER_PORT=8081
+      - BACKEND_URL=http://ticket-service:8080
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-ticketflow}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-ticketflow2026}
+      - AZURE_TENANT_ID=${AZURE_TENANT_ID:-1574b27f-a994-4597-80cc-40e9369e1921}
+      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-59dbb82f-4bd4-4230-a236-7613abcfdd45}
+      - AZURE_JWK_SET_URI=${AZURE_JWK_SET_URI:-https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi}
+      - JAVA_OPTS=-Xms128m -Xmx256m -XX:+UseContainerSupport
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      ticket-service:
+        condition: service_started
+    networks:
+      - eft-net
+
+  # ============================================================================
+  # 4. Frontend Web SPA (Login Azure AD B2C + Venta de Entradas)
+  # ============================================================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: eft-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - ticket-bff
+    networks:
+      - eft-net
+
+volumes:
+  eft-data:
+
+networks:
+  eft-net:
+    driver: bridge

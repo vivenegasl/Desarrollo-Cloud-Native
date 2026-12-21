@@ -1,0 +1,174 @@
+name: CI/CD Pipeline - EFT Cloud Native Platform
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - "EFT/**"
+      - ".github/workflows/eft-ci-cd.yml"
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - "EFT/**"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: 1. Maven Build & Tests (Backend + BFF)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21 (Eclipse Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Compilar y probar Backend Core (ticket-service)
+        working-directory: "EFT/ticket-service"
+        run: mvn clean package -B
+
+      - name: Compilar y probar Microservicio BFF (ticket-bff)
+        working-directory: "EFT/ticket-bff"
+        run: mvn clean package -B
+
+  docker-build-push:
+    name: 2. Docker Hub Build & Push (Backend, BFF, Frontend)
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Iniciar sesion en Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & Push ticket-service (EFT)
+        uses: docker/build-push-action@v5
+        with:
+          context: "EFT/ticket-service"
+          file: "EFT/ticket-service/Dockerfile"
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-service:latest
+
+      - name: Build & Push ticket-bff (EFT)
+        uses: docker/build-push-action@v5
+        with:
+          context: "EFT/ticket-bff"
+          file: "EFT/ticket-bff/Dockerfile"
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-bff:latest
+
+      - name: Build & Push frontend SPA (EFT)
+        uses: docker/build-push-action@v5
+        with:
+          context: "EFT/frontend"
+          file: "EFT/frontend/Dockerfile"
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-frontend:latest
+
+  deploy-to-ec2:
+    name: 3. Deploy Full EFT Stack to AWS EC2
+    needs: docker-build-push
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Desplegar Stack Completo EFT en EC2 via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME || 'ubuntu' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            echo "=========================================================="
+            echo "DESPLIEGUE EFT CLOUD NATIVE EN AWS EC2"
+            echo "=========================================================="
+
+            # Asegurar swap de 2GB para correr RabbitMQ + Backend + BFF + Frontend sin quedarse sin RAM
+            if [ ! -f /swapfile ]; then
+              sudo fallocate -l 2G /swapfile 2>/dev/null || sudo dd if=/dev/zero of=/swapfile bs=1M count=2048
+              sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+            fi
+
+            docker stop ticketflow-service ticketflow-securitized ticketflow-sumativa3 eft-ticket-service eft-ticket-bff eft-frontend 2>/dev/null || true
+            docker rm ticketflow-service ticketflow-securitized ticketflow-sumativa3 eft-ticket-service eft-ticket-bff eft-frontend 2>/dev/null || true
+            docker network create eft-net 2>/dev/null || true
+
+            if ! docker ps --format '{{.Names}}' | grep -q '^eft-rabbitmq$'; then
+              docker rm -f eft-rabbitmq 2>/dev/null || true
+              docker run -d --name eft-rabbitmq --restart unless-stopped \
+                --network eft-net -p 5672:5672 -p 15672:15672 \
+                -e RABBITMQ_DEFAULT_USER="${{ secrets.RABBITMQ_USERNAME || 'ticketflow' }}" \
+                -e RABBITMQ_DEFAULT_PASS="${{ secrets.RABBITMQ_PASSWORD || 'ticketflow2026' }}" \
+                rabbitmq:3-management-alpine
+              sleep 8
+            fi
+
+            PROFILE="dev"
+            if [ -n "${{ secrets.ORACLE_URL }}" ]; then
+              PROFILE="oracle"
+            fi
+
+            sudo mkdir -p /mnt/efs/tickets
+            sudo chmod 777 /mnt/efs/tickets 2>/dev/null || true
+
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-service:latest
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-bff:latest
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-frontend:latest
+
+            docker run -d --name eft-ticket-service --restart always --network eft-net -p 8080:8080 \
+              -v /mnt/efs/tickets:/mnt/efs/tickets \
+              -e SPRING_PROFILES_ACTIVE=$PROFILE \
+              -e EFS_MOUNT_PATH=/mnt/efs/tickets \
+              -e RABBITMQ_HOST=eft-rabbitmq -e RABBITMQ_PORT=5672 \
+              -e RABBITMQ_USERNAME="${{ secrets.RABBITMQ_USERNAME || 'ticketflow' }}" \
+              -e RABBITMQ_PASSWORD="${{ secrets.RABBITMQ_PASSWORD || 'ticketflow2026' }}" \
+              -e ORACLE_URL="${{ secrets.ORACLE_URL }}" \
+              -e ORACLE_USER="${{ secrets.ORACLE_USER || 'ADMIN' }}" \
+              -e ORACLE_PASSWORD="${{ secrets.ORACLE_PASSWORD }}" \
+              -e AZURE_TENANT_ID="${{ secrets.AZURE_TENANT_ID }}" \
+              -e AZURE_CLIENT_ID="${{ secrets.AZURE_CLIENT_ID }}" \
+              -e AZURE_JWK_SET_URI="${{ secrets.AZURE_JWK_SET_URI }}" \
+              -e AWS_REGION="${{ secrets.AWS_REGION || 'us-east-1' }}" \
+              -e AWS_S3_BUCKET="${{ secrets.AWS_S3_BUCKET }}" \
+              -e AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}" \
+              -e AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}" \
+              -e AWS_SESSION_TOKEN="${{ secrets.AWS_SESSION_TOKEN }}" \
+              -e JAVA_OPTS="-Xms128m -Xmx256m -XX:+UseContainerSupport" \
+              ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-service:latest
+
+            docker run -d --name eft-ticket-bff --restart always --network eft-net -p 8081:8081 \
+              -e BACKEND_URL=http://eft-ticket-service:8080 \
+              -e RABBITMQ_HOST=eft-rabbitmq -e RABBITMQ_PORT=5672 \
+              -e RABBITMQ_USERNAME="${{ secrets.RABBITMQ_USERNAME || 'ticketflow' }}" \
+              -e RABBITMQ_PASSWORD="${{ secrets.RABBITMQ_PASSWORD || 'ticketflow2026' }}" \
+              -e AZURE_TENANT_ID="${{ secrets.AZURE_TENANT_ID }}" \
+              -e AZURE_CLIENT_ID="${{ secrets.AZURE_CLIENT_ID }}" \
+              -e AZURE_JWK_SET_URI="${{ secrets.AZURE_JWK_SET_URI }}" \
+              -e JAVA_OPTS="-Xms128m -Xmx256m -XX:+UseContainerSupport" \
+              ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-bff:latest
+
+            docker run -d --name eft-frontend --restart always --network eft-net -p 80:80 -p 443:443 \
+              ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-eft-frontend:latest
+
+            for i in $(seq 1 15); do
+              if curl -s -f http://localhost:8080/actuator/health | grep -q "UP" && curl -s -f http://localhost:8081/actuator/health | grep -q "UP"; then
+                echo "STACK EFT COMPLETO EN LINEA (Backend :8080 + BFF :8081 + Frontend :80 + RabbitMQ :15672)"
+                exit 0
+              fi
+              sleep 4
+            done
+            docker logs --tail 30 eft-ticket-service
+            docker logs --tail 30 eft-ticket-bff
+            exit 1

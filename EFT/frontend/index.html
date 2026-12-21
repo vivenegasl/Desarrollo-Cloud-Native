@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TicketFlow Cloud Native — Plataforma de Venta de Entradas (EFT)</title>
+    <script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
+    <style>
+        :root {
+            --bg: #0b1120;
+            --card: #131c31;
+            --border: #233252;
+            --primary: #3b82f6;
+            --accent: #10b981;
+            --warn: #f59e0b;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+        header {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            border-bottom: 1px solid var(--border);
+            padding: 18px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        header span.badge { background: #1d4ed8; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; }
+        main { max-width: 1180px; margin: 24px auto; padding: 0 20px; display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+        @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+        }
+        .full-width { grid-column: 1 / -1; }
+        h2 { margin-top: 0; font-size: 1.1rem; color: #93c5fd; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+        label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+        input, select {
+            width: 100%; padding: 9px 12px; margin-top: 4px; border-radius: 8px;
+            border: 1px solid var(--border); background: #0f172a; color: var(--text);
+        }
+        button {
+            margin-top: 14px; padding: 10px 16px; border: none; border-radius: 8px;
+            cursor: pointer; font-weight: 600; transition: opacity .15s;
+        }
+        button:hover { opacity: 0.9; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-accent { background: var(--accent); color: #052e16; }
+        .btn-warn { background: var(--warn); color: #451a03; }
+        .btn-secondary { background: #334155; color: #fff; }
+        .event-list { display: grid; gap: 10px; margin-top: 12px; }
+        .event-item {
+            background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+            padding: 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+        }
+        .event-item.selected { border-color: var(--accent); background: #0c2320; }
+        .summary-box {
+            background: #0f172a; border: 1px dashed var(--accent); border-radius: 10px;
+            padding: 14px; margin-top: 12px;
+        }
+        .summary-row { display: flex; justify-content: space-between; margin: 6px 0; }
+        .summary-total { font-size: 1.2rem; font-weight: 700; color: var(--accent); border-top: 1px solid var(--border); padding-top: 8px; }
+        pre {
+            background: #020617; border: 1px solid var(--border); border-radius: 8px;
+            padding: 12px; overflow-x: auto; font-size: 0.8rem; color: #a7f3d0; max-height: 260px;
+        }
+        .auth-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1>🎟️ TicketFlow Cloud Native <span class="badge">EFT - BFF + RabbitMQ + Azure AD B2C + S3</span></h1>
+        <small id="authStatus" style="color: #94a3b8;">Estado IDaaS: No autenticado</small>
+    </div>
+    <div class="auth-controls">
+        <button class="btn-primary" id="btnLoginB2C" onclick="loginAzureB2C()">🔐 Iniciar Sesión Azure AD B2C</button>
+        <button class="btn-secondary" onclick="loginQuickToken('ROLE_ADMIN')">⚡ Token Prueba ADMIN</button>
+        <button class="btn-secondary" onclick="loginQuickToken('ROLE_USER')">⚡ Token Prueba USER</button>
+        <button class="btn-warn" id="btnLogout" onclick="logoutB2C()" style="display:none;">Cerrar Sesión</button>
+    </div>
+</header>
+
+<main>
+    <!-- Panel de Configuración de Endpoints -->
+    <section class="card full-width">
+        <h2>⚙️ Conexión API Manager / BFF</h2>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div>
+                <label>URL Base BFF / AWS API Gateway</label>
+                <input id="bffBaseUrl" value="https://pefyiqfs34.execute-api.us-east-1.amazonaws.com" placeholder="https://pefyiqfs34.execute-api.us-east-1.amazonaws.com">
+            </div>
+            <div>
+                <label>Bearer Token JWT Activo (Azure AD B2C)</label>
+                <input id="jwtTokenInput" placeholder="Se completa automáticamente al iniciar sesión...">
+            </div>
+        </div>
+    </section>
+
+    <!-- Catálogo de Eventos -->
+    <section class="card">
+        <h2>📅 Eventos Disponibles</h2>
+        <button class="btn-primary" onclick="loadEvents()">🔄 Cargar Eventos desde BFF</button>
+        <div id="eventsContainer" class="event-list">
+            <p style="color:#94a3b8;">Inicia sesión y presiona "Cargar Eventos".</p>
+        </div>
+
+        <h2 style="margin-top:22px;">➕ Agregar Nuevo Evento (Rol ADMIN)</h2>
+        <label>Código del Evento</label>
+        <input id="newEventCode" placeholder="ej. evento789">
+        <label>Nombre del Evento</label>
+        <input id="newEventName" placeholder="ej. Cloud Native Fest 2026">
+        <label>Recinto</label>
+        <input id="newEventVenue" value="Duoc UC - Auditorio Central">
+        <label>Fecha y Hora</label>
+        <input id="newEventDate" type="datetime-local" value="2026-12-29T19:00">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <div>
+                <label>Precio Unitario (CLP)</label>
+                <input id="newEventPrice" type="number" value="20000">
+            </div>
+            <div>
+                <label>Capacidad Total</label>
+                <input id="newEventCapacity" type="number" value="150">
+            </div>
+        </div>
+        <button class="btn-accent" onclick="createEvent()">Crear Evento</button>
+    </section>
+
+    <!-- Selección y Resumen de Compra + Orquestación de Colas RabbitMQ -->
+    <section class="card">
+        <h2>🛒 Compra de Entradas y Resumen</h2>
+        <label>Evento Seleccionado</label>
+        <input id="selectedEventCode" readonly placeholder="Haz clic en un evento de la lista">
+        <label>Cantidad de Entradas</label>
+        <input id="ticketQty" type="number" min="1" max="20" value="2" onchange="calculateSummary()">
+        <button class="btn-primary" onclick="calculateSummary()">🧮 Calcular Resumen en BFF</button>
+
+        <div id="summaryBox" class="summary-box" style="display:none;">
+            <div class="summary-row"><span>Evento:</span><strong id="sumEventName">-</strong></div>
+            <div class="summary-row"><span>Fecha:</span><span id="sumEventDate">-</span></div>
+            <div class="summary-row"><span>Recinto:</span><span id="sumVenue">-</span></div>
+            <div class="summary-row"><span>Cantidad de entradas:</span><strong id="sumQty">0</strong></div>
+            <div class="summary-row"><span>Precio unitario:</span><span id="sumUnitPrice">$0</span></div>
+            <div class="summary-row summary-total"><span>Total a pagar:</span><span id="sumTotal">$0</span></div>
+        </div>
+
+        <h2 style="margin-top:22px;">🐇 Orquestación Asíncrona RabbitMQ (BFF)</h2>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn-accent" onclick="produceOrderToQueue(false)">1️⃣ Enviar Compra a Cola (Produce)</button>
+            <button class="btn-warn" onclick="consumeOrdersFromQueue()">2️⃣ Procesar Cola → Oracle & S3 (Consume)</button>
+        </div>
+    </section>
+
+    <!-- Consola de Respuestas JSON -->
+    <section class="card full-width">
+        <h2>📡 Respuestas JSON del BFF / RabbitMQ / S3</h2>
+        <pre id="jsonConsole">Esperando acciones...</pre>
+    </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+
+spring:
+  application:
+    name: ticket-bff
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 5000
+
+app:
+  backend:
+    url: ${BACKEND_URL:http://localhost:8080}
+  security:
+    azure-ad:
+      tenant-id: ${AZURE_TENANT_ID:1574b27f-a994-4597-80cc-40e9369e1921}
+      client-id: ${AZURE_CLIENT_ID:59dbb82f-4bd4-4230-a236-7613abcfdd45}
+      jwk-set-uri: ${AZURE_JWK_SET_URI:https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html

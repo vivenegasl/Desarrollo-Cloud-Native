@@ -1,0 +1,141 @@
+{
+  "info": {
+    "name": "TicketFlow EFT - BFF + RabbitMQ + Backend + Oracle + S3 (OAuth2 PKCE)",
+    "description": "Colección EFT lista para usar Postman como Frontend con OAuth 2.0 Authorization Code + PKCE contra Azure AD B2C (victorlindzay.b2clogin.com) o tokens rápidos de prueba.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      { "key": "tokenName", "value": "AzureADB2C-PKCE-Token", "type": "string" },
+      { "key": "grant_type", "value": "authorization_code_with_pkce", "type": "string" },
+      { "key": "authUrl", "value": "https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/B2C_1_susi/oauth2/v2.0/authorize", "type": "string" },
+      { "key": "accessTokenUrl", "value": "https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/B2C_1_susi/oauth2/v2.0/token", "type": "string" },
+      { "key": "clientId", "value": "59dbb82f-4bd4-4230-a236-7613abcfdd45", "type": "string" },
+      { "key": "scope", "value": "openid offline_access https://victorlindzay.onmicrosoft.com/api/Tickets.ReadWrite", "type": "string" },
+      { "key": "redirect_uri", "value": "https://oauth.pstmn.io/v1/browser-callback", "type": "string" },
+      { "key": "useBrowser", "value": true, "type": "boolean" },
+      { "key": "client_authentication", "value": "body", "type": "string" },
+      { "key": "addTokenTo", "value": "header", "type": "string" }
+    ]
+  },
+  "variable": [
+    { "key": "bffUrl", "value": "https://pefyiqfs34.execute-api.us-east-1.amazonaws.com" },
+    { "key": "backendUrl", "value": "https://pefyiqfs34.execute-api.us-east-1.amazonaws.com" },
+    { "key": "adminToken", "value": "" },
+    { "key": "userToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Seguridad: BFF sin Token (401 Unauthorized)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"], "type": "text/javascript" } }],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "url": "{{bffUrl}}/api/bff/events"
+      }
+    },
+    {
+      "name": "02. Auth (Opcional Local/Demo): Obtener Token ROLE_ADMIN",
+      "event": [{ "listen": "test", "script": { "exec": ["var j = pm.response.json(); pm.collectionVariables.set('adminToken', j.access_token); pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "url": "{{bffUrl}}/api/bff/auth/mock-token?role=ROLE_ADMIN"
+      }
+    },
+    {
+      "name": "03. Auth (Opcional Local/Demo): Obtener Token ROLE_USER (cliente)",
+      "event": [{ "listen": "test", "script": { "exec": ["var j = pm.response.json(); pm.collectionVariables.set('userToken', j.access_token); pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "url": "{{bffUrl}}/api/bff/auth/mock-token?role=ROLE_USER"
+      }
+    },
+    {
+      "name": "04. BFF: Listar Eventos Disponibles (nombre, fecha, precio)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{bffUrl}}/api/bff/events"
+      }
+    },
+    {
+      "name": "05. BFF RBAC: Cliente bloqueado al agregar evento (403 Forbidden)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"eventCode\": \"evento999\",\n  \"name\": \"Prueba No Autorizada\",\n  \"venue\": \"Duoc\",\n  \"eventDate\": \"2026-12-30T20:00:00\",\n  \"basePrice\": 15000,\n  \"totalCapacity\": 100\n}" },
+        "url": "{{bffUrl}}/api/bff/events"
+      }
+    },
+    {
+      "name": "06. BFF: Agregar Nuevo Evento (ROLE_ADMIN - 201 Created)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"eventCode\": \"evento888\",\n  \"name\": \"Cloud Native Gala EFT 2026\",\n  \"description\": \"Evento creado desde BFF\",\n  \"venue\": \"Duoc UC - Antonio Varas\",\n  \"eventDate\": \"2026-12-30T20:00:00\",\n  \"basePrice\": 30000,\n  \"totalCapacity\": 200\n}" },
+        "url": "{{bffUrl}}/api/bff/events"
+      }
+    },
+    {
+      "name": "07. BFF: Calcular Resumen de Compra (Evento, Cantidad, Precio Unitario y Total)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{bffUrl}}/api/bff/events/evento123/summary?quantity=3"
+      }
+    },
+    {
+      "name": "08. BFF Endpoint 1 (Produce): Encolar Orden de Compra en RabbitMQ (202 Accepted)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('202 Accepted', () => pm.response.to.have.status(202));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"eventCode\": \"evento123\",\n  \"quantity\": 2\n}" },
+        "url": "{{bffUrl}}/api/bff/queues/produce"
+      }
+    },
+    {
+      "name": "09. BFF Endpoint 2 (Consume): Consumir Cola RabbitMQ -> Oracle + PDF en S3 (200 OK)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{bffUrl}}/api/bff/queues/consume?maxMessages=10"
+      }
+    },
+    {
+      "name": "10. Control de Cupos: Exceder Capacidad Disponible (409 Conflict)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('409 Conflict', () => pm.response.to.have.status(409));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"eventCode\": \"evento123\",\n  \"quantity\": 9999\n}" },
+        "url": "{{bffUrl}}/api/bff/queues/produce"
+      }
+    },
+    {
+      "name": "11. Backend: Verificar Órdenes Guardadas en Oracle Cloud",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{backendUrl}}/api/v1/orders"
+      }
+    }
+  ]
+}
