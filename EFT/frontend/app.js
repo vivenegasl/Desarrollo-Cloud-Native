@@ -13,7 +13,11 @@ const msalConfig = {
 };
 
 let msalApp = null;
+let msalInitError = null;
 try {
+    if (typeof msal === "undefined") {
+        throw new Error("Librería MSAL no cargada.");
+    }
     msalApp = new msal.PublicClientApplication(msalConfig);
     msalApp.handleRedirectPromise().then(async resp => {
         if (resp && resp.idToken) {
@@ -35,7 +39,8 @@ try {
         }
     }).catch(err => logJson({ msalError: err.message }));
 } catch (e) {
-    console.warn("MSAL no disponible sin conexión:", e);
+    msalInitError = e.message;
+    console.warn("MSAL no disponible:", e);
 }
 
 function decodeJwtPayload(token) {
@@ -65,10 +70,13 @@ function setToken(token, label) {
 
 function loginAzureB2C() {
     if (!msalApp) {
-        alert("MSAL no pudo inicializarse. Usa el botón de token rápido o verifica la URL.");
+        alert("MSAL no pudo inicializarse (" + (msalInitError || "usa HTTPS en https://54.163.222.236") + "). También puedes pegar el JWT manual abajo.");
         return;
     }
-    msalApp.loginRedirect({ scopes: ["openid", "profile"] });
+    msalApp.loginRedirect({ scopes: ["openid", "profile"] }).catch(err => {
+        logJson({ msalLoginError: err.message });
+        alert("Error iniciando Azure AD B2C: " + err.message);
+    });
 }
 
 function logoutB2C() {
