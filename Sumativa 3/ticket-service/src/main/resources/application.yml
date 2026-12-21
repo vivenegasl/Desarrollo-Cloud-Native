@@ -1,0 +1,122 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: ticket-service-sumativa3
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 5000
+    listener:
+      simple:
+        auto-startup: false
+
+# Configuración de Seguridad Azure AD B2C (IDaaS), S3 y RabbitMQ
+app:
+  security:
+    azure-ad:
+      tenant-id: ${AZURE_TENANT_ID:1574b27f-a994-4597-80cc-40e9369e1921}
+      client-id: ${AZURE_CLIENT_ID:59dbb82f-4bd4-4230-a236-7613abcfdd45}
+      jwk-set-uri: ${AZURE_JWK_SET_URI:https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi}
+      mock-jwt-enabled: true
+  storage:
+    efs:
+      mount-path: ${EFS_MOUNT_PATH:./storage/efs/tickets}
+      clean-on-s3-upload: false
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    s3:
+      bucket-name: ${AWS_S3_BUCKET:ticketflow-storage-duoc-vjvl}
+      endpoint-url: ${AWS_ENDPOINT_URL:}
+      access-key-id: ${AWS_ACCESS_KEY_ID:test}
+      secret-access-key: ${AWS_SECRET_ACCESS_KEY:test}
+      session-token: ${AWS_SESSION_TOKEN:}
+      presigned-url-expiration-minutes: 15
+  api-gateway:
+    url: ${API_GATEWAY_URL:https://pefyiqfs34.execute-api.us-east-1.amazonaws.com}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+
+# ==============================================================================
+# Perfil Desarrollo / Pruebas Automatizadas (H2 en memoria)
+# ==============================================================================
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: jdbc:h2:mem:ticketdb_s3;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+# ==============================================================================
+# Perfil Oracle Cloud Autonomous Database (Wallet mTLS o 1-Way TLS)
+# ==============================================================================
+---
+spring:
+  config:
+    activate:
+      on-profile: oracle
+  datasource:
+    url: ${ORACLE_URL:jdbc:oracle:thin:@ticketflowdb_high?TNS_ADMIN=/app/wallet}
+    username: ${ORACLE_USER:ADMIN}
+    password: ${ORACLE_PASSWORD:}
+    driver-class-name: oracle.jdbc.OracleDriver
+  jpa:
+    database-platform: org.hibernate.dialect.OracleDialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+app:
+  storage:
+    efs:
+      mount-path: ${EFS_MOUNT_PATH:/mnt/efs/tickets}
+      clean-on-s3-upload: false
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    s3:
+      bucket-name: ${AWS_S3_BUCKET:ticketflow-storage-duoc-vjvl}
+      endpoint-url: ${AWS_ENDPOINT_URL:}
+      access-key-id: ${AWS_ACCESS_KEY_ID:}
+      secret-access-key: ${AWS_SECRET_ACCESS_KEY:}
+      session-token: ${AWS_SESSION_TOKEN:}
+      presigned-url-expiration-minutes: 15

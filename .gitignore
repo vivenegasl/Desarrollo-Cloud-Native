@@ -7,6 +7,22 @@ local_storage/
 .DS_Store
 Thumbs.db
 
-# Excluir guion privado de grabacion
+# Excluir guiones privados de grabacion (no subir a GitHub)
 *GUIA_GRABACION_PRESENTACION.md
+*GUION_VIDEO*.md
 Sumativa 1/docs/GUIA_GRABACION_PRESENTACION.md
+Sumativa 2/docs/GUION_VIDEO_PRESENTACION_TEAMS.md
+Sumativa 3/docs/GUION_VIDEO_*.md
+EFT/docs/GUION_VIDEO_*.md
+
+# Excluir Wallets de Oracle Cloud y certificados sensibles
+*Wallet*/
+wallet/
+*.sso
+*.p12
+*.jks
+ewallet.pem
+cwallet.sso
+tnsnames.ora
+sqlnet.ora
+ojdbc.properties

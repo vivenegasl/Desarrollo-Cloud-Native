@@ -1,0 +1,67 @@
+services:
+  # ============================================================================
+  # Broker de Mensajería: RabbitMQ en Docker (Cola 1 + Cola 2 Errores/DLQ)
+  # ============================================================================
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: ticketflow-rabbitmq-s3
+    restart: unless-stopped
+    ports:
+      - "5672:5672"     # Puerto AMQP
+      - "15672:15672"   # Consola Web Management UI (http://<EC2_IP>:15672)
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-ticketflow}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-ticketflow2026}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticketflow-s3-net
+
+  # ============================================================================
+  # Microservicio Spring Boot (RabbitMQ + RBAC 2 Roles + Oracle Cloud + AWS S3)
+  # ============================================================================
+  ticket-service:
+    build:
+      context: ./ticket-service
+      dockerfile: Dockerfile
+    container_name: ticketflow-sumativa3
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-oracle}
+      - SERVER_PORT=8080
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-ticketflow}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-ticketflow2026}
+      - ORACLE_URL=${ORACLE_URL}
+      - ORACLE_USER=${ORACLE_USER:-ADMIN}
+      - ORACLE_PASSWORD=${ORACLE_PASSWORD}
+      - AZURE_TENANT_ID=${AZURE_TENANT_ID:-1574b27f-a994-4597-80cc-40e9369e1921}
+      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-59dbb82f-4bd4-4230-a236-7613abcfdd45}
+      - AZURE_JWK_SET_URI=${AZURE_JWK_SET_URI:-https://victorlindzay.b2clogin.com/victorlindzay.onmicrosoft.com/discovery/v2.0/keys?p=b2c_1_susi}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET:-ticketflow-storage-duoc-vjvl}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
+      - JAVA_OPTS=-Xms192m -Xmx384m -XX:+UseContainerSupport
+    volumes:
+      - ./wallet:/app/wallet:ro
+      - ticket-s3-data:/mnt/efs/tickets
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - ticketflow-s3-net
+
+volumes:
+  ticket-s3-data:
+
+networks:
+  ticketflow-s3-net:
+    driver: bridge

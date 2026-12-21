@@ -1,0 +1,62 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "TicketFlow-Sumativa3-APIGateway",
+    "description": "OpenAPI 3.0 para AWS API Gateway (HTTP API v2) integrado con Azure AD B2C (2 Roles RBAC), RabbitMQ (2 Colas), Oracle Cloud y AWS S3.",
+    "version": "3.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://{apiId}.execute-api.{region}.amazonaws.com",
+      "variables": {
+        "apiId": { "default": "api-id" },
+        "region": { "default": "us-east-1" }
+      }
+    }
+  ],
+  "paths": {
+    "/actuator/health": {
+      "get": {
+        "summary": "Healthcheck publico",
+        "responses": { "200": { "description": "Microservicio UP" } },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "GET",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/actuator/health",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    },
+    "/api/v1/{proxy+}": {
+      "x-amazon-apigateway-any-method": {
+        "summary": "Rutas securitizadas: Tickets, Eventos, Descargas (ROLE_DOWNLOAD) y Colas/Oracle (ROLE_ADMIN)",
+        "security": [{ "AzureB2CAuthorizer": [] }],
+        "parameters": [
+          { "name": "proxy", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": { "default": { "description": "Proxy hacia Spring Boot Sumativa 3" } },
+        "x-amazon-apigateway-integration": {
+          "type": "http_proxy",
+          "httpMethod": "ANY",
+          "uri": "http://${EC2_PUBLIC_IP}:8080/api/v1/{proxy}",
+          "payloadFormatVersion": "1.0"
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AzureB2CAuthorizer": {
+        "type": "oauth2",
+        "x-amazon-apigateway-authorizer": {
+          "type": "jwt",
+          "identitySource": "$request.header.Authorization",
+          "jwtConfiguration": {
+            "audience": ["59dbb82f-4bd4-4230-a236-7613abcfdd45"],
+            "issuer": "https://victorlindzay.b2clogin.com/tfp/1574b27f-a994-4597-80cc-40e9369e1921/b2c_1_susi/v2.0/"
+          }
+        }
+      }
+    }
+  }
+}

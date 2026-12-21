@@ -1,0 +1,135 @@
+name: CI/CD Pipeline - Sumativa 3 Async RabbitMQ + RBAC + Oracle
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - "Sumativa 3/**"
+      - ".github/workflows/sumativa-3-ci-cd.yml"
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - "Sumativa 3/**"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: 1. Maven Build & RBAC/RabbitMQ Tests (Java 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21 (Eclipse Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Compilar y ejecutar pruebas unitarias (Sumativa 3)
+        working-directory: "Sumativa 3/ticket-service"
+        run: mvn clean package -B
+
+  docker-build-push:
+    name: 2. Docker Hub Build & Push
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Iniciar sesion en Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Construir y publicar imagen Sumativa 3
+        uses: docker/build-push-action@v5
+        with:
+          context: "Sumativa 3/ticket-service"
+          file: "Sumativa 3/ticket-service/Dockerfile"
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-sumativa3:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-sumativa3:${{ github.sha }}
+
+  deploy-to-ec2:
+    name: 3. Deploy RabbitMQ + Ticket Service to AWS EC2
+    needs: docker-build-push
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Desplegar stack Sumativa 3 en EC2 via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME || 'ubuntu' }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            echo "=========================================================="
+            echo "DESPLIEGUE SUMATIVA 3 EN AWS EC2 - RABBITMQ + ORACLE + S3"
+            echo "=========================================================="
+            docker stop ticketflow-service ticketflow-securitized ticketflow-sumativa3 2>/dev/null || true
+            docker rm ticketflow-service ticketflow-securitized ticketflow-sumativa3 2>/dev/null || true
+
+            # Asegurar red Docker y RabbitMQ en contenedor Docker
+            docker network create ticketflow-s3-net 2>/dev/null || true
+            if ! docker ps --format '{{.Names}}' | grep -q '^ticketflow-rabbitmq-s3$'; then
+              docker rm -f ticketflow-rabbitmq-s3 2>/dev/null || true
+              docker run -d --name ticketflow-rabbitmq-s3 --restart unless-stopped \
+                --network ticketflow-s3-net \
+                -p 5672:5672 -p 15672:15672 \
+                -e RABBITMQ_DEFAULT_USER="${{ secrets.RABBITMQ_USERNAME || 'ticketflow' }}" \
+                -e RABBITMQ_DEFAULT_PASS="${{ secrets.RABBITMQ_PASSWORD || 'ticketflow2026' }}" \
+                rabbitmq:3-management-alpine
+              sleep 8
+            fi
+
+            IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/ticketflow-sumativa3:latest"
+            docker pull $IMAGE
+
+            PROFILE="dev"
+            if [ -n "${{ secrets.ORACLE_URL }}" ]; then
+              PROFILE="oracle"
+            fi
+
+            docker run -d \
+              --name ticketflow-sumativa3 \
+              --restart always \
+              --network ticketflow-s3-net \
+              -p 8080:8080 \
+              -e SPRING_PROFILES_ACTIVE=$PROFILE \
+              -e RABBITMQ_HOST=ticketflow-rabbitmq-s3 \
+              -e RABBITMQ_PORT=5672 \
+              -e RABBITMQ_USERNAME="${{ secrets.RABBITMQ_USERNAME || 'ticketflow' }}" \
+              -e RABBITMQ_PASSWORD="${{ secrets.RABBITMQ_PASSWORD || 'ticketflow2026' }}" \
+              -e ORACLE_URL="${{ secrets.ORACLE_URL }}" \
+              -e ORACLE_USER="${{ secrets.ORACLE_USER || 'ADMIN' }}" \
+              -e ORACLE_PASSWORD="${{ secrets.ORACLE_PASSWORD }}" \
+              -e AZURE_TENANT_ID="${{ secrets.AZURE_TENANT_ID }}" \
+              -e AZURE_CLIENT_ID="${{ secrets.AZURE_CLIENT_ID }}" \
+              -e AZURE_JWK_SET_URI="${{ secrets.AZURE_JWK_SET_URI }}" \
+              -e AWS_REGION="${{ secrets.AWS_REGION || 'us-east-1' }}" \
+              -e AWS_S3_BUCKET="${{ secrets.AWS_S3_BUCKET }}" \
+              -e AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}" \
+              -e AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}" \
+              -e AWS_SESSION_TOKEN="${{ secrets.AWS_SESSION_TOKEN }}" \
+              -e JAVA_OPTS="-Xms192m -Xmx384m -XX:+UseContainerSupport" \
+              $IMAGE
+
+            for i in $(seq 1 15); do
+              if curl -s -f http://localhost:8080/actuator/health | grep -q "UP"; then
+                echo "SUMATIVA 3 DESPLEGADA Y HEALTHY (UP)"
+                exit 0
+              fi
+              sleep 4
+            done
+            docker logs --tail 40 ticketflow-sumativa3
+            exit 1

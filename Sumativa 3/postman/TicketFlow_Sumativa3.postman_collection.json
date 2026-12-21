@@ -1,0 +1,119 @@
+{
+  "info": {
+    "name": "TicketFlow Sumativa 3 - RabbitMQ, 2 Roles RBAC, Oracle & S3",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "adminToken", "value": "" },
+    { "key": "downloadToken", "value": "" },
+    { "key": "ticketId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "01. Seguridad: Rechazo sin Token (401)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"], "type": "text/javascript" } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/tickets" }
+    },
+    {
+      "name": "02. Obtener Token ROLE_ADMIN",
+      "event": [{ "listen": "test", "script": { "exec": ["var j = pm.response.json(); pm.collectionVariables.set('adminToken', j.access_token); pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/auth/mock-token?role=ROLE_ADMIN" }
+    },
+    {
+      "name": "03. Obtener Token ROLE_DOWNLOAD",
+      "event": [{ "listen": "test", "script": { "exec": ["var j = pm.response.json(); pm.collectionVariables.set('downloadToken', j.access_token); pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+      "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/auth/mock-token?role=ROLE_DOWNLOAD" }
+    },
+    {
+      "name": "04. RBAC: ROLE_DOWNLOAD bloqueado al generar ticket (403 Forbidden)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{downloadToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"eventCode\": \"evento123\",\n  \"userId\": \"usr-dl\",\n  \"attendeeName\": \"Test\",\n  \"attendeeEmail\": \"test@duocuc.cl\",\n  \"seatNumber\": \"A1\",\n  \"category\": \"VIP\",\n  \"price\": 25000\n}" },
+        "url": "{{baseUrl}}/api/v1/tickets/generate"
+      }
+    },
+    {
+      "name": "05. ROLE_ADMIN: Generar Ticket + S3 + Enviar a Cola 1 RabbitMQ (201)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('201 Created', () => pm.response.to.have.status(201)); var j = pm.response.json(); pm.collectionVariables.set('ticketId', j.id);"], "type": "text/javascript" } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"eventCode\": \"evento123\",\n  \"userId\": \"usr-victor-s3\",\n  \"attendeeName\": \"Victor Lind\",\n  \"attendeeEmail\": \"victor.lind@duocuc.cl\",\n  \"seatNumber\": \"VIP-S3-01\",\n  \"category\": \"VIP\",\n  \"price\": 35000\n}" },
+        "url": "{{baseUrl}}/api/v1/tickets/generate"
+      }
+    },
+    {
+      "name": "06. ROLE_ADMIN: Simular Fallo de Ticket -> Enviar a Cola 2 (tickets.error.queue)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('Enrutado a Cola 2', () => pm.response.text().includes('tickets.error.queue'));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"ticketCode\": \"TCK-FAIL-01\",\n  \"eventCode\": \"evento123\",\n  \"userId\": \"usr-fail\",\n  \"simulateError\": true\n}" },
+        "url": "{{baseUrl}}/api/v1/queue/send"
+      }
+    },
+    {
+      "name": "07. ROLE_ADMIN: Consumir Cola 1 -> Guardar en Tabla Nueva Oracle (TICKET_QUEUE_CONSUMED_S3)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/v1/queue/consume"
+      }
+    },
+    {
+      "name": "08. ROLE_ADMIN: Consultar Registros Persistidos en Tabla Oracle",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/v1/queue/records"
+      }
+    },
+    {
+      "name": "09. ROLE_ADMIN: Consultar Mensajes de Error en Cola 2 (DLQ)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/v1/queue/errors"
+      }
+    },
+    {
+      "name": "10. RBAC: ROLE_ADMIN bloqueado en Descarga de Tickets (403 Forbidden)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('403 Forbidden', () => pm.response.to.have.status(403));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/download"
+      }
+    },
+    {
+      "name": "11. ROLE_DOWNLOAD: Descargar Ticket PDF desde S3 (200 OK)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 OK PDF', () => pm.response.to.have.status(200));"], "type": "text/javascript" } }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{downloadToken}}" }],
+        "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/download"
+      }
+    },
+    {
+      "name": "12. ROLE_ADMIN: Estadísticas del Evento",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/v1/events/evento123/stats"
+      }
+    }
+  ]
+}
